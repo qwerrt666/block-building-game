@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>搭积木 - Block Builder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #1a1a2e;
+            overflow: hidden;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* UI 覆盖层 */
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #ui > * { pointer-events: auto; }
+
+        /* 顶部工具栏 */
+        #toolbar {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        .color-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .color-btn:hover { transform: scale(1.15); }
+        .color-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 16px rgba(255,255,255,0.4);
+            transform: scale(1.15);
+        }
+        .color-btn .check {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%,-50%);
+            color: #fff;
+            font-size: 16px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+            display: none;
+        }
+        .color-btn.active .check { display: block; }
+
+        .tool-separator {
+            width: 1px;
+            height: 32px;
+            background: rgba(255,255,255,0.15);
+        }
+
+        .tool-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 2px solid transparent;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tool-btn:hover { background: rgba(255,255,255,0.18); transform: scale(1.1); }
+        .tool-btn.active {
+            border-color: #fff;
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* 信息面板 */
+        #info-panel {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 10px 24px;
+            color: rgba(255,255,255,0.7);
+            font-size: 13px;
+            display: flex;
+            gap: 28px;
+            align-items: center;
+        }
+        #info-panel span { display: flex; align-items: center; gap: 6px; }
+        #info-panel .num { color: #fff; font-weight: 600; font-size: 15px; }
+        .key-hint {
+            background: rgba(255,255,255,0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: rgba(255,255,255,0.5);
+        }
+
+        /* 操作提示 */
+        #help-tip {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.25);
+            font-size: 13px;
+            text-align: center;
+            transition: opacity 0.5s;
+        }
+
+        /* 响应式 */
+        @media (max-width: 640px) {
+            #toolbar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; justify-content: center; top: 10px; }
+            .color-btn { width: 30px; height: 30px; }
+            .tool-btn { width: 30px; height: 30px; font-size: 14px; }
+            #info-panel { padding: 8px 14px; font-size: 12px; gap: 14px; flex-wrap: wrap; justify-content: center; bottom: 14px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Three.js 渲染到这里 -->
+
+    <!-- UI -->
+    <div id="ui">
+        <!-- 顶部工具栏 -->
+        <div id="toolbar">
+            <div class="color-btn active" data-color="#e74c3c" style="background:#e74c3c"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#f39c12" style="background:#f39c12"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#2ecc71" style="background:#2ecc71"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#3498db" style="background:#3498db"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#9b59b6" style="background:#9b59b6"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#e67e22" style="background:#e67e22"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#1abc9c" style="background:#1abc9c"><span class="check">✓</span></div>
+            <div class="color-btn" data-color="#ecf0f1" style="background:#ecf0f1"><span class="check">✓</span></div>
+
+            <div class="tool-separator"></div>
+
+            <button class="tool-btn" id="btn-undo" title="撤销 (Ctrl+Z)">↩</button>
+            <button class="tool-btn" id="btn-clear" title="清空">🗑</button>
+            <button class="tool-btn" id="btn-grid" title="网格切换 (G)">⊞</button>
+        </div>
+
+        <!-- 操作提示 -->
+        <div id="help-tip">🖱 点击地面放置 · 滚轮缩放 · 拖拽旋转 · 数字键 1-8 选色</div>
+
+        <!-- 底部信息 -->
+        <div id="info-panel">
+            <span>积木 <span class="num" id="block-count">0</span></span>
+            <span>视角 <span class="num" id="view-angle">0</span>°</span>
+            <span class="key-hint">G 网格</span>
+            <span class="key-hint">X 删除</span>
+            <span class="key-hint">R 重置视角</span>
+        </div>
+    </div>
+</div>
+
+<!-- Three.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+// ===================== 核心游戏 =====================
+const COLORS = ['#e74c3c','#f39c12','#2ecc71','#3498db','#9b59b6','#e67e22','#1abc9c','#ecf0f1'];
+const BLOCK_SIZE = 1;
+let selectedColor = 0;
+let blocks = [];
+let showGrid = true;
+let isRemoving = false;
+
+// --- Scene Setup ---
+const container = document.getElementById('game-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+scene.fog = new THREE.Fog(0x1a1a2e, 20, 40);
+
+const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+camera.position.set(12, 10, 12);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.prepend(renderer.domElement);
+
+// --- Controls ---
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.10;
+controls.minDistance = 4;
+controls.maxDistance = 30;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.update();
+
+// --- Lights ---
+const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+dirLight.position.set(8, 15, 5);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+dirLight.shadow.camera.near = 0.5;
+dirLight.shadow.camera.far = 30;
+dirLight.shadow.camera.left = -15;
+dirLight.shadow.camera.right = 15;
+dirLight.shadow.camera.top = 15;
+dirLight.shadow.camera.bottom = -15;
+scene.add(dirLight);
+
+const fillLight = new THREE.DirectionalLight(0x8888ff, 0.4);
+fillLight.position.set(-5, 3, -5);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.3);
+rimLight.position.set(-3, 1, 8);
+scene.add(rimLight);
+
+// --- Ground ---
+const groundGeom = new THREE.PlaneGeometry(20, 20);
+const groundMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2a4a,
+    roughness: 0.9,
+    metalness: 0.0,
+});
+const ground = new THREE.Mesh(groundGeom, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.01;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// --- Grid ---
+const gridHelper = new THREE.GridHelper(20, 20, 0x4444aa, 0x333366);
+gridHelper.position.y = 0;
+scene.add(gridHelper);
+
+// 半透明辅助网格（主网格的子网格，更细）
+const subGrid = new THREE.GridHelper(20, 80, 0x333355, 0x222244);
+subGrid.position.y = 0;
+scene.add(subGrid);
+
+function updateGridVisibility() {
+    gridHelper.visible = showGrid;
+    subGrid.visible = showGrid;
+}
+
+// --- Ground click detection plane ---
+const clickPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 20),
+    new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
+);
+clickPlane.rotation.x = -Math.PI / 2;
+clickPlane.position.y = 0;
+scene.add(clickPlane);
+
+// ===================== Block Management =====================
+const blockGroup = new THREE.Group();
+scene.add(blockGroup);
+
+function hexToThree(hex) {
+    return new THREE.Color(hex);
+}
+
+function createBlock(x, z, colorIndex) {
+    const color = COLORS[colorIndex];
+    const threeColor = hexToThree(color);
+
+    // Determine y: stack on top of existing blocks
+    let y = 0.5;
+    for (const b of blocks) {
+        if (Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01) {
+            if (b.y >= y) y = b.y + 1;
+        }
+    }
+
+    // Check max height
+    if (y > 10) return null;
+
+    // Check if same position & height already exists
+    for (const b of blocks) {
+        if (Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01 && Math.abs(b.y - y) < 0.01) {
+            return null;
+        }
+    }
+
+    const size = BLOCK_SIZE;
+    const geom = new THREE.BoxGeometry(size * 0.96, size * 0.96, size * 0.96);
+    const mat = new THREE.MeshStandardMaterial({
+        color: threeColor,
+        roughness: 0.3,
+        metalness: 0.1,
+        envMapIntensity: 0.4,
+    });
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+
+    // Bevel edges via an edge line
+    const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(size * 0.96, size * 0.96, size * 0.96));
+    const edgeMat = new THREE.LineBasicMaterial({
+        color: threeColor.clone().multiplyScalar(0.6),
+        transparent: true,
+        opacity: 0.3,
+    });
+    const edgeLine = new THREE.LineSegments(edges, edgeMat);
+    mesh.add(edgeLine);
+
+    blockGroup.add(mesh);
+
+    const block = { x, y, z, colorIndex, mesh };
+    blocks.push(block);
+    return block;
+}
+
+function removeBlockAt(x, z) {
+    // Find topmost block at this position
+    let topBlock = null;
+    let topY = -1;
+    for (const b of blocks) {
+        if (Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01) {
+            if (b.y > topY) {
+                topY = b.y;
+                topBlock = b;
+            }
+        }
+    }
+    if (topBlock) {
+        blockGroup.remove(topBlock.mesh);
+        // Dispose geometry and material
+        topBlock.mesh.geometry.dispose();
+        topBlock.mesh.material.dispose();
+        blocks = blocks.filter(b => b !== topBlock);
+        return true;
+    }
+    return false;
+}
+
+function clearAll() {
+    while (blockGroup.children.length > 0) {
+        const child = blockGroup.children[0];
+        child.geometry.dispose();
+        child.material.dispose();
+        blockGroup.remove(child);
+    }
+    blocks = [];
+}
+
+function getBlockAt(x, z) {
+    for (const b of blocks) {
+        if (Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01) return b;
+    }
+    return null;
+}
+
+// ===================== Raycaster & Interaction =====================
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let hoveredPos = null;
+let hoverIndicator = null;
+
+// Hover indicator (ghost block)
+function updateHoverIndicator(pos, valid) {
+    if (hoverIndicator) {
+        scene.remove(hoverIndicator);
+        hoverIndicator.geometry.dispose();
+        hoverIndicator.material.dispose();
+        hoverIndicator = null;
+    }
+    if (!pos) return;
+    const color = COLORS[selectedColor];
+    const threeColor = hexToThree(color);
+    const geom = new THREE.BoxGeometry(BLOCK_SIZE * 0.96, BLOCK_SIZE * 0.96, BLOCK_SIZE * 0.96);
+    const mat = new THREE.MeshStandardMaterial({
+        color: threeColor,
+        transparent: true,
+        opacity: valid ? 0.4 : 0.2,
+        roughness: 0.5,
+        metalness: 0.0,
+        depthWrite: false,
+    });
+    hoverIndicator = new THREE.Mesh(geom, mat);
+    hoverIndicator.position.set(pos.x, pos.y, pos.z);
+    scene.add(hoverIndicator);
+}
+
+function snapToGrid(value) {
+    return Math.round(value);
+}
+
+function getGroundIntersection(event) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+
+    // First check existing blocks for stacking
+    const blockMeshes = blockGroup.children;
+    const intersects = raycaster.intersectObjects(blockMeshes);
+
+    // Always check ground plane
+    const groundIntersects = raycaster.intersectObject(clickPlane);
+
+    if (intersects.length > 0) {
+        const hit = intersects[0];
+        const normal = hit.face.normal.clone();
+        // Transform normal from local to world
+        normal.transformDirection(hit.object.matrixWorld);
+
+        const blockData = blocks.find(b => b.mesh === hit.object);
+        if (blockData) {
+            const bx = blockData.x;
+            const bz = blockData.z;
+            const by = blockData.y;
+
+            // Determine where to place based on which face was hit
+            let nx = Math.round(normal.x);
+            let nz = Math.round(normal.z);
+            let ny = Math.round(normal.y);
+
+            if (ny === 1) {
+                // Top face - stack on top
+                return { x: bx, z: bz, y: by + 1, valid: true };
+            } else if (ny === -1) {
+                return null; // bottom face - ignore
+            } else {
+                // Side face - place adjacent
+                return { x: bx + nx, z: bz + nz, y: by, valid: true };
+            }
+        }
+    }
+
+    if (groundIntersects.length > 0) {
+        const hit = groundIntersects[0];
+        const x = snapToGrid(hit.point.x);
+        const z = snapToGrid(hit.point.z);
+
+        if (Math.abs(x) > 9 || Math.abs(z) > 9) return null;
+
+        // Find topmost block at this position
+        let topY = 0.5;
+        for (const b of blocks) {
+            if (Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01) {
+                topY = Math.max(topY, b.y + 1);
+            }
+        }
+
+        if (topY > 10) return null;
+
+        return { x, y: topY, z, valid: true };
+    }
+
+    return null;
+}
+
+function handlePointerMove(event) {
+    const pos = getGroundIntersection(event);
+    if (pos) {
+        // Check if position already occupied
+        let occupied = false;
+        for (const b of blocks) {
+            if (Math.abs(b.x - pos.x) < 0.01 && Math.abs(b.z - pos.z) < 0.01 && Math.abs(b.y - pos.y) < 0.01) {
+                occupied = true;
+                break;
+            }
+        }
+        pos.valid = !occupied && pos.y <= 10;
+        hoveredPos = pos;
+        updateHoverIndicator({ x: pos.x, y: pos.y, z: pos.z }, pos.valid);
+        renderer.domElement.style.cursor = pos.valid ? 'pointer' : 'not-allowed';
+    } else {
+        hoveredPos = null;
+        updateHoverIndicator(null);
+        renderer.domElement.style.cursor = 'default';
+    }
+}
+
+function handlePointerDown(event) {
+    if (event.button !== 0) return;
+
+    const pos = getGroundIntersection(event);
+    if (!pos) return;
+
+    // Check occupied
+    let occupied = false;
+    for (const b of blocks) {
+        if (Math.abs(b.x - pos.x) < 0.01 && Math.abs(b.z - pos.z) < 0.01 && Math.abs(b.y - pos.y) < 0.01) {
+            occupied = true;
+            break;
+        }
+    }
+
+    if (isRemoving) {
+        // Delete mode: remove top block at this position
+        removeBlockAt(pos.x, pos.z);
+        updateBlockCount();
+        return;
+    }
+
+    if (!occupied && pos.y <= 10) {
+        const block = createBlock(pos.x, pos.z, selectedColor);
+        if (block) {
+            updateBlockCount();
+            // Add a subtle pop animation
+            block.mesh.scale.set(0.01, 0.01, 0.01);
+            animateBlockIn(block.mesh);
+        }
+    }
+}
+
+function animateBlockIn(mesh) {
+    const target = 1;
+    const duration = 150;
+    const start = performance.now();
+
+    function tick(now) {
+        const t = Math.min((now - start) / duration, 1);
+        // Ease out back
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const val = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        mesh.scale.set(val, val, val);
+        if (t < 1) requestAnimationFrame(tick);
+    }
+    tick(start);
+}
+
+// ===================== Keyboard =====================
+document.addEventListener('keydown', (e) => {
+    // Number keys 1-8 for colors
+    if (e.key >= '1' && e.key <= '8') {
+        const idx = parseInt(e.key) - 1;
+        selectColor(idx);
+        e.preventDefault();
+    }
+
+    if (e.key === 'g' || e.key === 'G') {
+        showGrid = !showGrid;
+        updateGridVisibility();
+        e.preventDefault();
+    }
+
+    if (e.key === 'x' || e.key === 'X') {
+        isRemoving = !isRemoving;
+        document.querySelectorAll('.tool-btn')[1]?.classList.toggle('active', isRemoving);
+        e.preventDefault();
+    }
+
+    if (e.key === 'r' || e.key === 'R') {
+        resetCamera();
+        e.preventDefault();
+    }
+
+    if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
+        undoLast();
+        e.preventDefault();
+    }
+});
+
+// ===================== UI Events =====================
+function selectColor(idx) {
+    selectedColor = idx;
+    document.querySelectorAll('.color-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === idx);
+    });
+}
+
+document.querySelectorAll('.color-btn').forEach((btn, i) => {
+    btn.addEventListener('click', () => selectColor(i));
+});
+
+// Undo
+const undoStack = [];
+function undoLast() {
+    if (blocks.length === 0) return;
+    const last = blocks[blocks.length - 1];
+    blockGroup.remove(last.mesh);
+    last.mesh.geometry.dispose();
+    last.mesh.material.dispose();
+    blocks.pop();
+    updateBlockCount();
+}
+
+document.getElementById('btn-undo').addEventListener('click', undoLast);
+
+// Clear
+document.getElementById('btn-clear').addEventListener('click', () => {
+    if (blocks.length === 0) return;
+    if (confirm('确定要清空所有积木吗？')) {
+        clearAll();
+        updateBlockCount();
+    }
+});
+
+// Grid toggle button
+document.getElementById('btn-grid').addEventListener('click', () => {
+    showGrid = !showGrid;
+    updateGridVisibility();
+});
+
+// Delete mode toggle (via tooltip button)
+// We repurpose the second tool button (垃圾桶) to toggle delete mode
+document.querySelectorAll('.tool-btn')[1].addEventListener('click', () => {
+    isRemoving = !isRemoving;
+    document.querySelectorAll('.tool-btn')[1].classList.toggle('active', isRemoving);
+});
+
+function resetCamera() {
+    camera.position.set(12, 10, 12);
+    controls.target.set(0, 1, 0);
+    controls.update();
+}
+
+function updateBlockCount() {
+    document.getElementById('block-count').textContent = blocks.length;
+}
+
+// ===================== Mouse Events =====================
+renderer.domElement.addEventListener('pointermove', handlePointerMove);
+renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+
+// ===================== Resize =====================
+window.addEventListener('resize', () => {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+});
+
+// ===================== Animation Loop =====================
+function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    // Update view angle display
+    const angle = Math.round(controls.getAzimuthalAngle() * 180 / Math.PI);
+    document.getElementById('view-angle').textContent = angle;
+
+    renderer.render(scene, camera);
+}
+
+animate();
+
+// ===================== Initialize =====================
+updateBlockCount();
+updateGridVisibility();
+
+// Pre-place some demo blocks
+const demoPositions = [
+    [0,0],[1,0],[-1,0],[0,1],[0,-1],
+    [0,0,1],[1,0,1],[-1,0,1],
+    [0,0,2],
+];
+for (const p of demoPositions) {
+    const ci = Math.floor(Math.random() * COLORS.length);
+    createBlock(p[0], p[1] || 0, ci);
+}
+updateBlockCount();
+
+console.log('🧱 搭积木游戏已启动！');
+console.log('操作指南:');
+console.log('  🖱 点击地面/积木侧面放置');
+console.log('  🔢 1-8 选择颜色');
+console.log('  ⌨  G 切换网格  X 删除模式  R 重置视角');
+console.log('  ↩ Ctrl+Z 撤销');
+</script>
+</body>
+</html>
